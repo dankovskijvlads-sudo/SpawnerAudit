@@ -1,42 +1,18 @@
-# SpawnerAudit 1.2
+# SpawnerAudit 1.3
 
-Client-side diagnostic mod for Minecraft Java 1.21.11 + Fabric.
+Client-side visible-particle marker for Minecraft Java 1.21.11 + Fabric.
 
 ## Controls
 
-- **H**: start a one-second diagnostic and automatically request a client-side chunk-renderer reload (the same reload operation used by vanilla F3+A). Particle/event collection starts before the reload request.
-- **B**: request the same chunk-renderer reload manually, as a standalone replacement shortcut for F3+A. Vanilla F3+A remains available.
-- Both keys can be changed in **Options → Controls → Key Binds → SpawnerAudit**.
+- **H**: observe particle events received by the client for one second.
+- If particle events are observed, the mod prints **«Найдено: видимые частицы»** and places up to 24 bright client-side markers at distinct observed particle positions.
+- If none are observed, it prints **«Не найдено: видимые частицы»**.
 
-The mod does not synthesize keyboard input. It calls Minecraft's public `WorldRenderer.reload()` method directly. This avoids fragile fake key presses and performs the client-side renderer/chunk rebuild request.
+The key can be changed in **Options → Controls → Key Binds → SpawnerAudit**.
 
-## What is recorded
+## Important limitation
 
-- Particle events observed by the client within the configured radius.
-- Client chunk load/unload callbacks.
-- Render-state invalidation callbacks.
-- Whether the automatic or manual renderer reload was requested.
-- A JSON report saved automatically to `spawneraudit/reports/`.
-
-Particle sources are labelled unknown. Particle counts are not counts of spawners.
-
-## Settings
-
-After launch, edit `config/spawneraudit.properties`:
-
-```properties
-radius=48
-durationSeconds=1
-configVersion=2
-```
-
-Radius is clamped to 8–128 blocks. Duration is clamped to 1–20 seconds. Existing 1.1 configs are migrated to a one-second scan while preserving the radius. Restart Minecraft after editing.
-
-## Important limitations
-
-A one-second scan is shorter and may miss effects that appear later; it does not preserve the statistical coverage of a five-second scan. H triggers the reload and starts observation immediately before it, but the renderer rebuild may continue after the one-second observation window. The report describes only what the client actually observed.
-
-This is a client observer, not a hidden-block scanner. It cannot read blocks withheld or replaced by server Anti-Xray. `NO_PARTICLE_EVENTS_OBSERVED` means no particle events were observed during this scan; it does not prove that no spawner exists.
+This is a visible-particle indicator, not a spawner detector. The client particle API does not identify which block or entity produced a particle. A positive result does not prove a spawner is nearby, and a negative result does not prove that no spawner exists. The mod does not inspect or infer blocks hidden by server Anti-Xray.
 
 ## Build
 
