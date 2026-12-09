@@ -1,0 +1,4 @@
+{
+  "key.spawneraudit.scan": "SpawnerAudit: full scan (reload chunks)",
+  "key.spawneraudit.reload_chunks": "SpawnerAudit: reload chunks (F3+A equivalent)"
+}
