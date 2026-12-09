@@ -1,28 +1,28 @@
 package com.spawneraudit.client;
 
 import net.minecraft.client.MinecraftClient;
+
 import java.util.*;
 
-/** A bounded, client-observed diagnostic window. It never inspects hidden server blocks. */
+ /** Records client-observed particle and chunk lifecycle events during a test window. */
 public final class DiagnosticSession {
     public static final int MAX_PARTICLES = 10_000;
+    private static final int MAX_CHUNK_EVENTS = 256;
 
     private boolean active;
     private long startedAt;
     private long endedAt;
     private int radius = 48;
-    private int durationSeconds = 1;
+    private int durationSeconds = 10;
     private double centerX;
     private double centerY;
     private double centerZ;
     private int particleEvents;
     private int chunkLoads;
     private int chunkUnloads;
-    private int renderInvalidations;
-    private boolean automaticReloadRequested;
-    private boolean manualReloadRequested;
     private boolean truncated;
     private final List<ParticleRecord> particles = new ArrayList<>();
+    private final List<String> chunkEvents = new ArrayList<>();
     private final Map<String, Integer> particleTypes = new TreeMap<>();
 
     public void configure(int radius, int durationSeconds) {
@@ -41,11 +41,9 @@ public final class DiagnosticSession {
         particleEvents = 0;
         chunkLoads = 0;
         chunkUnloads = 0;
-        renderInvalidations = 0;
-        automaticReloadRequested = false;
-        manualReloadRequested = false;
         truncated = false;
         particles.clear();
+        chunkEvents.clear();
         particleTypes.clear();
     }
 
@@ -65,28 +63,32 @@ public final class DiagnosticSession {
     public int particleEvents() { return particleEvents; }
     public int chunkLoads() { return chunkLoads; }
     public int chunkUnloads() { return chunkUnloads; }
-    public int renderInvalidations() { return renderInvalidations; }
     public boolean truncated() { return truncated; }
-    public long startedAt() { return startedAt; }
-    public long endedAt() { return endedAt; }
     public long elapsedMs() {
         if (startedAt == 0) return 0;
         return (active ? System.currentTimeMillis() : endedAt) - startedAt;
     }
-    public double centerX() { return centerX; }
-    public double centerY() { return centerY; }
-    public double centerZ() { return centerZ; }
     public Map<String, Integer> particleTypes() { return Collections.unmodifiableMap(particleTypes); }
     public List<ParticleRecord> particles() { return Collections.unmodifiableList(particles); }
+    public List<String> chunkEvents() { return Collections.unmodifiableList(chunkEvents); }
 
-    public boolean automaticReloadRequested() { return automaticReloadRequested; }
-    public boolean manualReloadRequested() { return manualReloadRequested; }
-    public void markAutomaticReload() { if (active) automaticReloadRequested = true; }
-    public void markManualReload() { if (active) manualReloadRequested = true; }
+    public void onChunkLoad(int chunkX, int chunkZ) {
+        if (!active) return;
+        chunkLoads++;
+        addChunkEvent("LOAD " + chunkX + "," + chunkZ);
+    }
 
-    public void onChunkLoad() { if (active) chunkLoads++; }
-    public void onChunkUnload() { if (active) chunkUnloads++; }
-    public void onRenderInvalidation() { if (active) renderInvalidations++; }
+    public void onChunkUnload(int chunkX, int chunkZ) {
+        if (!active) return;
+        chunkUnloads++;
+        addChunkEvent("UNLOAD " + chunkX + "," + chunkZ);
+    }
+
+    private void addChunkEvent(String event) {
+        if (chunkEvents.size() < MAX_CHUNK_EVENTS) {
+            chunkEvents.add(elapsedMs() + "ms " + event);
+        }
+    }
 
     public void recordParticle(String type, double x, double y, double z) {
         if (!active) return;
