@@ -1,6 +1,7 @@
 package com.spawneraudit.client;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
@@ -21,8 +22,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Reports and marks only particle events actually received by the client.
- * It does not infer or locate server-hidden blocks.
+ * Diagnostic mode: records client chunk lifecycle and particle events.
+ * Outlines are drawn only for block positions at which the client received particles.
+ * This does not infer the location or type of server-hidden blocks.
  */
 public final class SpawnerAuditClient implements ClientModInitializer {
     private static final DiagnosticSession SESSION = new DiagnosticSession();
@@ -34,10 +36,15 @@ public final class SpawnerAuditClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        SESSION.configure(48, 1);
+        SESSION.configure(48, 10);
         KeyBinding.Category category = KeyBinding.Category.create(Identifier.of("spawneraudit", "main"));
         scanKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.spawneraudit.scan", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, category));
+
+        ClientChunkEvents.CHUNK_LOAD.register((world, chunk) ->
+                SESSION.onChunkLoad(chunk.getPos().x, chunk.getPos().z));
+        ClientChunkEvents.CHUNK_UNLOAD.register((world, chunk) ->
+                SESSION.onChunkUnload(chunk.getPos().x, chunk.getPos().z));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             removeExpiredMarkers();
@@ -49,18 +56,19 @@ public final class SpawnerAuditClient implements ClientModInitializer {
                     notify(client, "Сначала войди в мир");
                 } else {
                     SESSION.start(client);
-                    notify(client, "Проверка видимых частиц началась (1 сек.)");
+                    notify(client, "Диагностика запущена на 10 секунд: загрузки чанков и частицы.");
                 }
             }
 
             if (SESSION.shouldFinish()) {
                 SESSION.stop();
-                boolean found = SESSION.particleEvents() > 0;
-                if (found) {
-                    showMarkers();
-                    notify(client, "Найдено: видимые частицы. Их места обведены чёрным.");
-                } else {
-                    notify(client, "Не найдено: видимые частицы за время проверки.");
+                showMarkers();
+                notify(client, "Итог: частиц " + SESSION.particleEvents()
+                        + ", чанков загружено " + SESSION.chunkLoads()
+                        + ", выгружено " + SESSION.chunkUnloads()
+                        + ". Чёрным контуром отмечены блоки в местах частиц.");
+                if (SESSION.truncated()) {
+                    notify(client, "Запись частиц достигла лимита; часть событий не сохранена.");
                 }
             }
         });
@@ -94,7 +102,7 @@ public final class SpawnerAuditClient implements ClientModInitializer {
         long expiresAt = System.currentTimeMillis() + MARKER_LIFETIME_MS;
         for (ParticleRecord record : SESSION.particles()) {
             if (MARKERS.size() >= MARKER_LIMIT) break;
-            BlockPos pos = BlockPos.ofFloored(record.x(), record.y(), record.z());
+            BlockPos pos = BlockPos.ofFloored(record.x(), record.y(), record.z()).toImmutable();
             MARKERS.put(pos, expiresAt);
         }
     }
