@@ -77,8 +77,8 @@ public final class SpawnerAuditClient implements ClientModInitializer {
             if (duplicate) continue;
             shown.add(new double[]{record.x(), record.y(), record.z()});
             // A bright client-side marker at a particle position the client actually observed.
-            client.world.addParticle(ParticleTypes.END_ROD,
-                    record.x(), record.y(), record.z(), 0.0, 0.015, 0.0);
+            client.world.addParticle(record.x(), record.y(), record.z(),
+                    0.0, 0.015, ParticleTypes.END_ROD);
         }
     }
 
